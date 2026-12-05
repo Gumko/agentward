@@ -63,6 +63,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository (for RELEASE_NOTES.md)
+        uses: actions/checkout@v4
+
       - name: Download all built binaries
         uses: actions/download-artifact@v4
         with:
@@ -82,8 +85,12 @@ jobs:
         run: |
           NOTES_FILE="$GITHUB_WORKSPACE/release_notes.md"
           {
-            echo "## AgentWard Release"
-            echo ""
+            if [ -f "RELEASE_NOTES.md" ]; then
+              cat RELEASE_NOTES.md
+              echo ""
+              echo "---"
+              echo ""
+            fi
             echo "### Downloads & Verification"
             echo ""
             echo "| Artifact | SHA-256 | VirusTotal | Hybrid Analysis |"
