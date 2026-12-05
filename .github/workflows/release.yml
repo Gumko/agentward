@@ -108,10 +108,10 @@ jobs:
 
             if [ -n "$VT_API_KEY" ]; then
               echo "Uploading $fname to VirusTotal..."
-              http_code=$(curl -sS -o /tmp/vt_resp.json -w "%{http_code}" \
+              http_code=$(curl -sS --max-time 60 -o /tmp/vt_resp.json -w "%{http_code}" \
                 -X POST "https://www.virustotal.com/api/v3/files" \
                 -H "x-apikey: $VT_API_KEY" \
-                -F "file=@${f}")
+                -F "file=@${f}" || echo "curl_err")
               echo "VirusTotal upload HTTP $http_code for $fname"
               vt_cell="[View Report](${vt_url})"
             else
@@ -120,20 +120,24 @@ jobs:
             fi
 
             if [ -n "$HA_API_KEY" ]; then
-              env_id="120"
+              env_id=""
               case "$fname" in
-                *linux*) env_id="300" ;;
-                *macos*) env_id="400" ;;
+                *windows*) env_id="120" ;;
+                *linux*) env_id="310" ;;
               esac
-              echo "Uploading $fname to Hybrid Analysis (env=$env_id)..."
-              ha_code=$(curl -sS -o /tmp/ha_resp.json -w "%{http_code}" \
-                -X POST "https://www.hybrid-analysis.com/api/v2/submit/file" \
-                -H "api-key: $HA_API_KEY" \
-                -H "User-Agent: Falcon Sandbox" \
-                -F "file=@${f}" \
-                -F "environment_id=${env_id}")
-              echo "Hybrid Analysis upload HTTP $ha_code for $fname"
-              ha_cell="[View Sandbox](${ha_url})"
+              if [ -n "$env_id" ]; then
+                echo "Uploading $fname to Hybrid Analysis (env=$env_id)..."
+                ha_code=$(curl -sS --max-time 60 -o /tmp/ha_resp.json -w "%{http_code}" \
+                  -X POST "https://www.hybrid-analysis.com/api/v2/submit/file" \
+                  -H "api-key: $HA_API_KEY" \
+                  -H "User-Agent: Falcon Sandbox" \
+                  -F "file=@${f}" \
+                  -F "environment_id=${env_id}" || echo "curl_err")
+                echo "Hybrid Analysis upload HTTP $ha_code for $fname"
+                ha_cell="[View Sandbox](${ha_url})"
+              else
+                ha_cell="[Check Hash](${ha_url})"
+              fi
             else
               echo "HA_API_KEY secret not set; skipping upload for $fname"
               ha_cell="[Check Hash](${ha_url})"
