@@ -75,9 +75,10 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Submit binaries to VirusTotal & build release notes
+      - name: Submit binaries to VirusTotal & Hybrid Analysis
         env:
           VT_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          HA_API_KEY: ${{ secrets.HA_API_KEY }}
         run: |
           NOTES_FILE="$GITHUB_WORKSPACE/release_notes.md"
           {
@@ -85,8 +86,8 @@ jobs:
             echo ""
             echo "### Downloads & Verification"
             echo ""
-            echo "| Artifact | SHA-256 | VirusTotal |"
-            echo "|---|---|---|"
+            echo "| Artifact | SHA-256 | VirusTotal | Hybrid Analysis |"
+            echo "|---|---|---|---|"
           } > "$NOTES_FILE"
 
           for f in release-artifacts/*; do
@@ -96,6 +97,7 @@ jobs:
             fi
             sha=$(sha256sum "$f" | awk '{print $1}')
             vt_url="https://www.virustotal.com/gui/file/${sha}"
+            ha_url="https://hybrid-analysis.com/sample/${sha}"
 
             if [ -n "$VT_API_KEY" ]; then
               echo "Uploading $fname to VirusTotal..."
@@ -104,13 +106,33 @@ jobs:
                 -H "x-apikey: $VT_API_KEY" \
                 -F "file=@${f}")
               echo "VirusTotal upload HTTP $http_code for $fname"
-              vt_cell="[View VirusTotal Report](${vt_url})"
+              vt_cell="[View Report](${vt_url})"
             else
               echo "VIRUSTOTAL_API_KEY secret not set; skipping upload for $fname"
-              vt_cell="[Check Hash on VirusTotal](${vt_url})"
+              vt_cell="[Check Hash](${vt_url})"
             fi
 
-            echo "| \`${fname}\` | \`${sha}\` | ${vt_cell} |" >> "$NOTES_FILE"
+            if [ -n "$HA_API_KEY" ]; then
+              env_id="120"
+              case "$fname" in
+                *linux*) env_id="300" ;;
+                *macos*) env_id="400" ;;
+              esac
+              echo "Uploading $fname to Hybrid Analysis (env=$env_id)..."
+              ha_code=$(curl -sS -o /tmp/ha_resp.json -w "%{http_code}" \
+                -X POST "https://www.hybrid-analysis.com/api/v2/submit/file" \
+                -H "api-key: $HA_API_KEY" \
+                -H "User-Agent: Falcon Sandbox" \
+                -F "file=@${f}" \
+                -F "environment_id=${env_id}")
+              echo "Hybrid Analysis upload HTTP $ha_code for $fname"
+              ha_cell="[View Sandbox](${ha_url})"
+            else
+              echo "HA_API_KEY secret not set; skipping upload for $fname"
+              ha_cell="[Check Hash](${ha_url})"
+            fi
+
+            echo "| \`${fname}\` | \`${sha}\` | ${vt_cell} | ${ha_cell} |" >> "$NOTES_FILE"
           done
 
           cat "$NOTES_FILE"
