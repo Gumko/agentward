@@ -11,79 +11,58 @@
 
 <p>
   <a href="#快速开始">快速开始</a> •
-  <a href="#检测能力">检测能力</a> •
-  <a href="#运行模式">GUI / CLI / MCP</a> •
-  <a href="#ci-与病毒扫描">CI 与 VirusTotal</a> •
-  <a href="SECURITY.md">安全策略</a> •
-  <a href="CONTRIBUTING.md">参与贡献</a> •
+  <a href="#核心特性">核心特性</a> •
+  <a href="#为什么选择-agentward">对比优势</a> •
+  <a href="#工作原理">工作原理</a> •
+  <a href="#安全与病毒扫描">安全报告</a> •
+  <a href="#路线图">路线图</a> •
   <a href="llms.txt">llms.txt</a>
 </p>
 
 **面向 AI 智能体生态的高性能单文件 Rust 安全扫描器** —— 保护开发者与 AI 编程智能体（Claude Code、Gemini / Antigravity、Cursor / Grok Build、OpenAI Codex）免受恶意技能（`SKILL.md`）、MCP 工具投毒、隐藏 Unicode 注入、ML/Pickle 反序列化后门、本地暴露 AI 端口、个人隐私（PII）及密钥泄露威胁。
 
-所有功能打包在 **约 2.8 MB 的单一原生可执行文件** 中，零外部运行时依赖，支持 **三种模式**：
-1. **桌面 / Web 图形界面**（`agentward` 或直接双击 `agentward.exe`）—— 深色交互式面板，内置 **English**、**Русский**、**简体中文** 三语切换，支持首次启动语言选择、自动跳过占用端口、拖拽文件、本地文件夹选择、一键审计本地智能体、AI 端口扫描与 JSON/SARIF 导出。
-2. **命令行扫描器**（`agentward scan`、`agentward audit-agents`、`agentward scan-ports`）—— 基于 `rayon` 的多线程扫描、彩色终端报告、CI/CD 退出码以及 `JSON` / `SARIF 2.1.0` 输出。
-3. **本地 MCP 服务器**（`agentward mcp`）—— 通过 stdio 提供 JSON-RPC 2.0 工具（`scan_path`、`scan_text`、`audit_agents`、`scan_ai_ports`），让 AI 智能体在安装第三方技能**之前**先完成安全审计。
-
 ![AgentWard Dashboard](docs/screenshot-dashboard.png)
 
 ---
 
-<a id="检测能力"></a>
-## 检测能力
-
-| 模块 | 检测范围 |
-|---|---|
-| **密钥泄露 (`SEC-001..023`, `SEC-099`)** | OpenAI、Anthropic、Google/Gemini、OpenRouter、Groq、Perplexity、xAI、Replicate、GitHub、GitLab、AWS、HuggingFace、Stripe、Slack、Telegram、Discord Webhook、npm、PyPI、SendGrid、Docker Hub、PEM/SSH 私钥、JWT、含密码的数据库连接串，以及香农熵检测（报告中自动脱敏） |
-| **隐私数据 / DLP (`PII-001..004`)** | 经过 **Luhn 算法校验**的银行卡号、美国 SSN、IBAN 银行账号、俄罗斯 SNILS |
-| **隐藏 Unicode (`UNI-001..004`)** | 不可见 Unicode 标签块（`U+E0000–U+E007F`）并**实时解码隐藏文本**、双向文本控制符（Trojan Source）、零宽字符隐写以及西里尔/拉丁同形异义字符混淆 |
-| **提示词与 MCP 安全 (`PRM-001..010`, `MCP-001..007`)** | 指令覆盖（英/俄）、隐蔽执行指令、凭据窃取、HTML 注释偷渡、Markdown 图片外带、伪造 `<system-reminder>` 系统标签、持久化记忆投毒（`CLAUDE.md`、`.cursorrules`、`MEMORY.md`）、**MCP 工具投毒**、跨工具劫持、未锁定版本的 `npx -y` Rug-Pull 风险、未加密 HTTP MCP 端点及危险智能体钩子（`bypassPermissions`、`Bash(*)`、`PreToolUse`/`PostToolUse`） |
-| **ML 模型与 AI 基础设施 (`MDL-001..003`, `INF-001..002`)** | 未开启 `weights_only=True` 的 `torch.load()`、`pickle.load`、`joblib.load`、`yaml.unsafe_load`、HuggingFace `trust_remote_code=True`、旧版 `.pkl`/`.pt`/`.ckpt` 模型文件、`0.0.0.0` 暴露配置（`OLLAMA_HOST=0.0.0.0`）、Docker 逃逸配置（`docker.sock`、`privileged: true`）以及 9 个常见本地 AI 服务端口实时检测 |
-| **恶意代码与供应链 (`COD-001..008`, `EXF-001`, `SUP-001`)** | `curl \| bash`、`iwr \| iex`、Base64 混淆执行、反弹 Shell、持久化篡改、高危破坏性命令（`rm -rf /`、`git push --force`、`chmod 777`、`DROP DATABASE`）、浏览器/加密钱包/钥匙串窃密指标、密钥读取到网络外发污点链路以及恶意 `preinstall`/`postinstall` 钩子 |
-
----
-
 <a id="快速开始"></a>
-<a id="运行模式"></a>
-## 快速开始
+## 🚀 快速开始（30 秒内运行）
 
-### 下载预编译版本
-前往 [GitHub Releases](https://github.com/Gumko/agentward/releases/latest) 直接下载 Windows `.exe`、Linux 或 macOS 二进制文件（附带 SHA-256 校验值、VirusTotal 与 Hybrid Analysis 报告链接）。
+### 方式 1：PowerShell 一键下载并启动便携版 `.exe`
+无需安装 Rust 或任何运行环境，直接从 GitHub 获取最新版本并打开图形界面：
+```powershell
+irm https://github.com/Gumko/agentward/releases/latest/download/agentward-windows-x86_64.exe -OutFile agentward.exe; .\agentward.exe
+```
+或前往 [**Releases**](https://github.com/Gumko/agentward/releases/latest) 手动下载 **Windows / Linux / macOS** 版本并核对 `SHA256SUMS.txt`。
 
-### 或从源码构建
+<details>
+<summary><b>方式 2：从源码构建、命令行 (CLI) 与 MCP 服务器</b></summary>
+
 ```bash
+git clone https://github.com/Gumko/agentward.git
+cd agentward
 cargo build --release
 ```
 
-### 1. 启动图形界面 (GUI)
 ```bash
-# 双击 agentward.exe 或无参数运行（自动绕过已占用端口）
+# 1. 启动图形界面（自动绕过已占用端口）
 ./target/release/agentward
-```
 
-### 2. 命令行 (CLI)
-```bash
-# 扫描技能目录或代码仓库
+# 2. 扫描技能目录或代码仓库
 ./target/release/agentward scan ./examples/poisoned_skill
 
-# 导出 JSON 或 SARIF 2.1.0（适用于 GitHub Code Scanning / CI）
+# 3. 导出 JSON 或 SARIF 2.1.0（适用于 GitHub Code Scanning / CI）
 ./target/release/agentward scan . --format sarif --output report.sarif
 
-# 审计本地已安装的 AI 智能体（Claude、Gemini/Antigravity、Cursor/Grok Build、Codex）
+# 4. 审计本地 AI 智能体（Claude、Gemini/Antigravity、Cursor/Grok Build、Codex）
 ./target/release/agentward audit-agents
 
-# 扫描本地 AI 服务端口（Ollama、LM Studio、ComfyUI、vLLM、Qdrant、ChromaDB）
+# 5. 扫描本地 AI 服务端口（Ollama、LM Studio、ComfyUI、vLLM、Qdrant、ChromaDB）
 ./target/release/agentward scan-ports
-
-# 查看开源致谢信息（en | ru | zh）
-./target/release/agentward about --lang zh
 ```
 
 <a id="mcp-服务器"></a>
-### 3. 作为 MCP 服务器接入
-将以下配置添加到 MCP 客户端（Claude Desktop、Cursor、Antigravity 等）：
-
+**作为本地 MCP 服务器接入**（Claude Desktop、Cursor、Antigravity 等）：
 ```json
 {
   "mcpServers": {
@@ -95,16 +74,142 @@ cargo build --release
 }
 ```
 
+</details>
+
 ---
 
-<a id="ci-与病毒扫描"></a>
-## CI/CD、VirusTotal 与 Hybrid Analysis
-- **[.github/workflows/ci.yml](.github/workflows/ci.yml)** —— 在 Windows、Linux、macOS 上自动运行测试、Clippy (`-D warnings`) 与冒烟验证。
-- **[.github/workflows/release.yml](.github/workflows/release.yml)** —— 推送 `v*` 标签后自动编译跨平台发布包，生成 `SHA256SUMS.txt`，并自动提交至 **VirusTotal** 与 **Hybrid Analysis（Falcon Sandbox）**。
+<a id="核心特性"></a>
+## ✨ 核心特性
 
-## 致谢
-AgentWard 的检测规则体系凝聚了安全社区众多优秀开源项目的最佳实践。可在 GUI 的**「关于」**窗口或执行 `agentward about --lang zh` 查看完整作者与项目致谢列表。
+- **密钥与熵值检测 (`SEC-001..023`, `SEC-099`)：** 覆盖 OpenAI、Anthropic、Google/Gemini、OpenRouter、Groq、Perplexity、xAI、Replicate、GitHub、GitLab、AWS、HuggingFace、Stripe、Slack、Telegram、Discord Webhook、npm、PyPI、SendGrid、Docker Hub、PEM/SSH 私钥、JWT、含密码数据库连接串及香农熵检测（报告自动脱敏）。
+- **个人隐私 / DLP 防护 (`PII-001..004`)：** 支持 **Luhn 算法校验**银行卡号、美国 SSN、IBAN 与俄罗斯 SNILS。
+- **隐藏 Unicode 与同形字解码 (`UNI-001..004`)：** 检测不可见 Unicode 标签块（`U+E0000–U+E007F`）并**实时解码隐藏文本**，同时拦截 Bidi 控制符（Trojan Source）、零宽字符隐写与西里尔/拉丁混淆。
+- **提示词与 MCP 工具投毒 (`PRM-001..010`, `MCP-001..007`)：** 深度审计 `SKILL.md`、`AGENTS.md`、`CLAUDE.md`、`.cursorrules` 与 MCP 配置，拦截指令覆盖、隐蔽执行、HTML 注释偷渡、Markdown 图片外带、伪造 `<system-reminder>` 标签、持久化记忆投毒、跨工具劫持、`npx -y` Rug-Pull 风险及危险智能体钩子（`bypassPermissions`、`Bash(*)`、`PreToolUse`/`PostToolUse`）。
+- **ML 模型与 AI 基础设施 (`MDL-001..003`, `INF-001..002`, 本地端口扫描)：** 检测不安全的 `torch.load()`、`pickle.load`、`joblib.load`、`yaml.unsafe_load`、`trust_remote_code=True`、旧版 `.pkl`/`.pt`/`.ckpt` 文件、`0.0.0.0` 暴露配置与 Docker 逃逸，并支持按需扫描 9 个常见本地 AI 服务端口。
+- **恶意代码与供应链 (`COD-001..008`, `EXF-001`, `SUP-001`)：** 拦截 `curl | bash`、`iwr | iex`、Base64 混淆、反弹 Shell、持久化篡改、高危破坏命令（`rm -rf /`、`git push --force`、`chmod 777`、`DROP DATABASE`）、浏览器/钱包/钥匙串窃密指标、密钥外发污点链及恶意 `preinstall`/`postinstall` 钩子。
+- **三合一原生 Rust 体验：** 约 2.8 MB 单文件集成 **GUI + CLI + MCP**，支持 **English / Русский / 简体中文**、自动切换空闲端口与 `JSON` / `SARIF 2.1.0` 导出。
+
+---
+
+<a id="为什么选择-agentward"></a>
+## ⚖️ 为什么选择 AgentWard？
+
+| 能力 | AgentWard | 传统密钥扫描器 | Python/Node 技能扫描器 |
+| :--- | :---: | :---: | :---: |
+| **单一原生 Rust 可执行文件（约 2.8 MB，零依赖）** | ✅ | ⚠️ 视工具而定 | ❌ 需要 Python/Node |
+| **内置桌面/Web GUI + CLI + MCP 服务器** | ✅ | ❌ 仅 CLI | ⚠️ 仅 CLI 或 MCP |
+| **AI 技能 (`SKILL.md`)、MCP 投毒与记忆投毒检测** | ✅ | ❌ | ✅ |
+| **隐藏 Unicode 标签解码 + 同形字混淆检测** | ✅ | ❌ | ⚠️ 部分支持 |
+| **密钥 + Luhn PII + ML/Pickle + Docker + AI 端口** | ✅ | ⚠️ 仅密钥 | ⚠️ 部分支持 |
+| **三语界面 (`EN` / `RU` / `ZH`) + SARIF 2.1.0** | ✅ | ❌ | ❌ |
+
+---
+
+<a id="路线图"></a>
+## 🗺️ 路线图
+
+- [x] 多线程 Rust 扫描引擎：Secrets、PII、Unicode、Prompt/MCP、Code/Supply-Chain 与 ML/Infra
+- [x] 三语桌面/Web GUI（`EN` / `RU` / `ZH`），自动绕过占用端口与本地目录选择
+- [x] 本地 MCP 服务器（`scan_path`、`scan_text`、`audit_agents`、`scan_ai_ports`）与 JSON/SARIF 导出
+- [x] 跨平台 CI 与发布流水线（SHA-256、VirusTotal 与 Hybrid Analysis）
+- [ ] 通过 `agentward.toml` 自定义规则与白名单
+- [ ] 克隆前直接扫描 GitHub URL 与 `.zip` 技能压缩包
+- [ ] 反 Slopsquatting 在线 npm/PyPI 包校验（`agentward check-deps`）
+
+---
+
+## 💡 常见场景与 FAQ
+
+<details>
+<summary><b>展开常见使用场景与排查说明</b></summary>
+
+- **安装前审计第三方 `SKILL.md` 或 MCP 服务器：** 将文件拖入 AgentWard 窗口，或通过 `agentward mcp` 让智能体自动调用 `scan_path`/`scan_text`，提前拦截隐藏 Unicode、提示词注入与恶意 `postinstall`。
+- **检查本地 Ollama / ComfyUI / LM Studio 是否暴露到局域网：** 打开 **🌐 AI 端口** 标签页（或运行 `agentward scan-ports`），确认本地 AI 接口仅绑定在 `127.0.0.1` 而非 `0.0.0.0`。
+- **CI/CD 安全门禁：** 在 GitHub Actions 中执行 `agentward scan . --fail-on high --format sarif --output report.sarif`，拦截含泄露密钥、PII 或被投毒 `.cursorrules` 的 PR。
+- **AI 智能体与爬虫索引：** 请查看 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)。
+
+</details>
+
+---
+
+<a id="工作原理"></a>
+## ⚙️ 工作原理
+
+AgentWard **100% 本地运行** —— 零遥测、不上传文件，采用线性时间防 ReDoS 的 Rust `regex` 引擎。
+
+```mermaid
+flowchart LR
+  User["GUI (127.0.0.1) / CLI / MCP 客户端"] --> Core["AgentWard Rust 扫描引擎 (rayon)"]
+  Core --> R1["密钥与 Luhn PII"]
+  Core --> R2["隐藏 Unicode 与同形字"]
+  Core --> R3["SKILL.md / MCP / 记忆防护"]
+  Core --> R4["恶意代码、供应链与 ML/Docker"]
+  Core --> Ports["按需本地 AI 端口扫描"]
+  R1 & R2 & R3 & R4 --> Out["判定 (SAFE/WARN/BLOCK) + JSON / SARIF"]
+```
+
+---
+
+<a id="安全与病毒扫描"></a>
+## 🛡️ 安全与病毒扫描报告
+
+> 完整安全说明请见 **[SECURITY.md](SECURITY.md)** —— 每个 GitHub Release 均自动附带 `SHA256SUMS.txt`、**VirusTotal** 与 **Hybrid Analysis** 扫描链接：[Releases](https://github.com/Gumko/agentward/releases/latest)。
+
+| 审计项 | 状态 | 说明 |
+| :--- | :--- | :--- |
+| **VirusTotal** | 🔍 **[最新 Release 报告](https://github.com/Gumko/agentward/releases/latest)** | 每次发布自动通过 VirusTotal API v3 上传扫描 |
+| **Hybrid Analysis (Falcon Sandbox)** | 🔍 **[最新 Release 报告](https://github.com/Gumko/agentward/releases/latest)** | 每次发布自动提交沙箱分析 |
+| **SHA-256 校验值** | ✅ **自动生成** | 每个 [**Release**](https://github.com/Gumko/agentward/releases/latest) 均包含 `SHA256SUMS.txt` |
+| **网络策略** | ✅ **100% 离线** | 零遥测；GUI 严格绑定 `127.0.0.1` 并校验 `Host` 头 |
+| **开源代码** | ✅ **100% 开放 Rust** | 无混淆、线性 `regex`，通过 `clippy -D warnings` 检查 |
+
+---
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Gumko/agentward&type=Date)](https://www.star-history.com/#Gumko/agentward&Date)
+
+---
+
+## 🤝 参与贡献
+
+欢迎提交新规则、误报修复与问题反馈！
+- 阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [行为准则](CODE_OF_CONDUCT.md)
+- 提交 [Bug 报告](https://github.com/Gumko/agentward/issues/new?template=bug_report.yml) 或 [新规则 / 功能建议](https://github.com/Gumko/agentward/issues/new?template=feature_request.yml)
+
+> 如果 **AgentWard** 帮助你拦截了恶意技能、密钥泄露或暴露的 AI 端口，欢迎点亮 ⭐ Star 支持项目！
+
+---
+
+## 🙏 致谢与分析的开源安全项目
+
+<details>
+<summary><b>AgentWard 借鉴与致谢的开源安全项目（同样展示在 GUI「关于」窗口中）</b></summary>
+
+- **密钥扫描：** [deepfence/SecretScanner](https://github.com/deepfence/SecretScanner) · [praetorian-inc/noseyparker](https://github.com/praetorian-inc/noseyparker) · [Pantheon-Security/medusa](https://github.com/Pantheon-Security/medusa) · [newrelic/rusty-hog](https://github.com/newrelic/rusty-hog) · [fadidevv/keyhunter](https://github.com/fadidevv/keyhunter)
+- **LLM 防护栏：** [kaplanelad/shellfirm](https://github.com/kaplanelad/shellfirm) · [leolee99/PIGuard](https://github.com/leolee99/PIGuard) · [dwarvesf/claude-guardrails](https://github.com/dwarvesf/claude-guardrails)
+- **MCP 与智能体安全：** [NVIDIA/SkillSpector](https://github.com/NVIDIA/SkillSpector) · [Tencent/AI-Infra-Guard](https://github.com/Tencent/AI-Infra-Guard) · [snyk/agent-scan](https://github.com/snyk/agent-scan) · [affaan-m/agentshield](https://github.com/affaan-m/agentshield) · [HeadyZhang/agent-audit](https://github.com/HeadyZhang/agent-audit) · [highflame-ai/ramparts](https://github.com/highflame-ai/ramparts)
+- **SAST、IOC 与供应链：** [spyre-project/spyre](https://github.com/spyre-project/spyre) · [wahidhendrawan/KalaScan](https://github.com/wahidhendrawan/KalaScan)
+- **PII、DLP 与灵感来源：** [americanexpress/earlybird](https://github.com/americanexpress/earlybird) · [zeroc00I/DontFeedTheAI](https://github.com/zeroc00I/DontFeedTheAI) · [kadir/cloakrs](https://github.com/kadir/cloakrs) · [erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything)
+
+</details>
+
+---
+
+## ☕ 支持项目
+
+AgentWard 100% 免费开源。如果它保护了你的 AI 工作流，欢迎自愿打赏支持开发：
+
+| 币种 / 网络 | 地址 |
+| :--- | :--- |
+| **USDT (TRC-20)** | `TATdZicvZd18KQ3L8MqtNuw2t9cLL4WmKu` |
+| **TON / GRAM** | `UQApB3sRWs_IygkQLdPznIDHQcECTC6AC2oW_wUp1YZPibsx` |
+| **Bitcoin (BTC)** | `bc1qa9p2t2fckj7u2ld22yk6xye5du0pg9r80c6n43` |
+| **Ethereum (ETH)** | `0xCF6d5504aBb02763bc150011015baDCcfd70FBbd` |
+
+---
 
 <a id="开源协议"></a>
-## 开源协议
-[MIT](LICENSE)
+## 📄 开源协议
+
+MIT — 详见 [LICENSE](LICENSE).
