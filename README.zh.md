@@ -26,6 +26,8 @@
 2. **命令行扫描器**（`agentward scan`、`agentward audit-agents`、`agentward scan-ports`）—— 基于 `rayon` 的多线程扫描、彩色终端报告、CI/CD 退出码以及 `JSON` / `SARIF 2.1.0` 输出。
 3. **本地 MCP 服务器**（`agentward mcp`）—— 通过 stdio 提供 JSON-RPC 2.0 工具（`scan_path`、`scan_text`、`audit_agents`、`scan_ai_ports`），让 AI 智能体在安装第三方技能**之前**先完成安全审计。
 
+![AgentWard Dashboard](docs/screenshot-dashboard.png)
+
 ---
 
 <a id="检测能力"></a>

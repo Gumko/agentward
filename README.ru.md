@@ -26,6 +26,8 @@
 2. **CLI-сканер** (`agentward scan`, `agentward audit-agents`, `agentward scan-ports`) — многопоточное сканирование (`rayon`), цветной вывод, коды возврата для CI/CD, `JSON` и `SARIF 2.1.0`.
 3. **Локальный MCP-сервер** (`agentward mcp`) — JSON-RPC 2.0 поверх stdio (`scan_path`, `scan_text`, `audit_agents`, `scan_ai_ports`), чтобы сам AI-агент проверял сторонние скиллы **до установки**.
 
+![AgentWard Dashboard](docs/screenshot-dashboard.png)
+
 ---
 
 <a id="что-обнаруживает-agentward"></a>

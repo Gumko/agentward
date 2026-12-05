@@ -26,6 +26,8 @@ Everything ships inside **one native ~2.8 MB executable** with zero runtime depe
 2. **CLI Scanner** (`agentward scan`, `agentward audit-agents`, `agentward scan-ports`) — parallel file scanning (`rayon`), colored terminal output, CI/CD exit codes, `JSON`, and `SARIF 2.1.0`.
 3. **Local MCP Server** (`agentward mcp`) — stdio JSON-RPC 2.0 server (`scan_path`, `scan_text`, `audit_agents`, `scan_ai_ports`) so your AI agent can audit untrusted skills **before** installing them.
 
+![AgentWard Dashboard](docs/screenshot-dashboard.png)
+
 ---
 
 <a id="detection-coverage"></a>
