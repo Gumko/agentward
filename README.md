@@ -14,7 +14,9 @@
   <a href="#detection-coverage">Detection Coverage</a> •
   <a href="#gui-cli-mcp">GUI / CLI / MCP</a> •
   <a href="#ci-virustotal">CI &amp; VirusTotal</a> •
-  <a href="#license">License</a>
+  <a href="SECURITY.md">Security</a> •
+  <a href="CONTRIBUTING.md">Contributing</a> •
+  <a href="llms.txt">llms.txt</a>
 </p>
 
 **Fast, single-binary Rust security scanner for the AI agent ecosystem** — protects developers and AI coding agents (Claude Code, Gemini / Antigravity, Cursor / Grok Build, OpenAI Codex) against poisoned skills (`SKILL.md`), MCP Tool Poisoning, hidden Unicode smuggling, ML/Pickle backdoors, exposed local AI ports, PII, and secret leaks.

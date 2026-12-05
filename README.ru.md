@@ -14,7 +14,9 @@
   <a href="#что-обнаруживает-agentward">Возможности</a> •
   <a href="#режимы-работы">GUI / CLI / MCP</a> •
   <a href="#ci-и-проверка-антивирусами">CI и VirusTotal</a> •
-  <a href="#лицензия">Лицензия</a>
+  <a href="SECURITY.md">Безопасность</a> •
+  <a href="CONTRIBUTING.md">Участие</a> •
+  <a href="llms.txt">llms.txt</a>
 </p>
 
 **Быстрый сканер безопасности на Rust в одном бинарнике для экосистемы AI-агентов** — защищает разработчиков и AI-агентов (Claude Code, Gemini / Antigravity, Cursor / Grok Build, OpenAI Codex) от отравленных скиллов (`SKILL.md`), MCP Tool Poisoning, невидимых Unicode-инъекций, бэкдоров в ML-моделях (Pickle), открытых локальных AI-портов, утечек PII и API-ключей.

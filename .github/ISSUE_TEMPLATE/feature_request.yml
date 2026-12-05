@@ -1,0 +1,24 @@
+name: Feature / New Rule Request
+description: Suggest a new detection rule, AI agent integration, or GUI/CLI enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Category
+      options:
+        - New Secret / Token Signature
+        - Prompt Injection / MCP Poisoning Rule
+        - ML Model / AI Infrastructure Rule
+        - GUI / Localization Improvement
+        - CLI / MCP / CI Integration
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Describe the feature or threat pattern
+      description: Explain what attack vector or workflow this should cover, with sanitized examples if applicable.
+    validations:
+      required: true

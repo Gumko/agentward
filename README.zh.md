@@ -14,7 +14,9 @@
   <a href="#检测能力">检测能力</a> •
   <a href="#运行模式">GUI / CLI / MCP</a> •
   <a href="#ci-与病毒扫描">CI 与 VirusTotal</a> •
-  <a href="#开源协议">开源协议</a>
+  <a href="SECURITY.md">安全策略</a> •
+  <a href="CONTRIBUTING.md">参与贡献</a> •
+  <a href="llms.txt">llms.txt</a>
 </p>
 
 **面向 AI 智能体生态的高性能单文件 Rust 安全扫描器** —— 保护开发者与 AI 编程智能体（Claude Code、Gemini / Antigravity、Cursor / Grok Build、OpenAI Codex）免受恶意技能（`SKILL.md`）、MCP 工具投毒、隐藏 Unicode 注入、ML/Pickle 反序列化后门、本地暴露 AI 端口、个人隐私（PII）及密钥泄露威胁。

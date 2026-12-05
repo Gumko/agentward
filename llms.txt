@@ -1,0 +1,22 @@
+# AgentWard
+
+> Fast, single-binary Rust security scanner for AI agent skills (`SKILL.md`), MCP servers, hidden Unicode injections, ML/Pickle backdoors, exposed local AI ports, PII, and secret leaks.
+
+AgentWard protects developers and AI coding agents (Claude Code, Gemini / Antigravity, Cursor / Grok Build, OpenAI Codex) with zero runtime dependencies. It runs locally in three modes inside one ~2.8 MB native executable: a trilingual Desktop/Web GUI (`en`, `ru`, `zh`), a parallel CLI scanner with JSON and SARIF 2.1.0 output, and a stdio MCP server (`agentward mcp`).
+
+## Key Capabilities
+- **Secrets & Entropy (`SEC-001..023`, `SEC-099`)**: Detects OpenAI, Anthropic, Google/Gemini, OpenRouter, Groq, Perplexity, xAI, Replicate, GitHub, GitLab, AWS, HuggingFace, Stripe, Slack, Telegram, Discord webhooks, npm, PyPI, SendGrid, Docker Hub, PEM/SSH private keys, JWTs, database URIs with embedded passwords, and high-entropy assignments with automatic redaction.
+- **PII / DLP (`PII-001..004`)**: Luhn-verified payment card numbers, US SSN, IBAN bank accounts, and Russian SNILS.
+- **Hidden Unicode & Homoglyphs (`UNI-001..004`)**: Detects and decodes invisible Unicode Tags (`U+E0000–U+E007F`), Bidi overrides (Trojan Source), zero-width characters, and mixed Cyrillic/Latin homoglyph spoofing.
+- **Prompt & MCP Security (`PRM-001..010`, `MCP-001..007`)**: Instruction overrides (EN + RU), stealth directives, credential harvesting, HTML-comment smuggling, Markdown image exfiltration, fake `<system-reminder>` tags, persistent memory poisoning (`CLAUDE.md`, `.cursorrules`, `MEMORY.md`), MCP Tool Poisoning, cross-tool shadowing, unpinned `npx -y` rug-pull risks, unencrypted remote HTTP MCP endpoints, and dangerous agent hooks (`bypassPermissions`, `Bash(*)`, `PreToolUse`/`PostToolUse`).
+- **ML Models & AI Infrastructure (`MDL-001..003`, `INF-001..002`)**: Unsafe `torch.load()` without `weights_only=True`, `pickle.load`, `joblib.load`, `yaml.unsafe_load`, HuggingFace `trust_remote_code=True`, legacy `.pkl`/`.pt`/`.ckpt` checkpoints, `0.0.0.0` AI service exposure (`OLLAMA_HOST=0.0.0.0`), Docker escapes (`docker.sock`, `privileged: true`), plus live scanning of 9 local AI ports (`Ollama`, `LM Studio`, `ComfyUI`, `vLLM`, `Gradio`, `Open WebUI`, `Qdrant`, `ChromaDB`).
+- **Malicious Code & Supply Chain (`COD-001..008`, `EXF-001`, `SUP-001`)**: Remote shell pipes, base64 obfuscation, reverse shells, persistence tampering, destructive agent commands (`rm -rf /`, `git push --force`, `chmod 777`, `DROP DATABASE`), browser/wallet/keychain infostealer IOCs, secret-to-network taint chains, and `preinstall`/`postinstall` supply-chain hooks.
+
+## Documentation
+- [README (English)](https://github.com/Gumko/agentward/blob/main/README.md): Main overview, quick start, and CLI/MCP usage.
+- [README (Russian)](https://github.com/Gumko/agentward/blob/main/README.ru.md): Russian documentation.
+- [README (Chinese)](https://github.com/Gumko/agentward/blob/main/README.zh.md): Simplified Chinese documentation.
+- [AGENTS.md](https://github.com/Gumko/agentward/blob/main/AGENTS.md): Architecture and coding rules for AI agents.
+- [SECURITY.md](https://github.com/Gumko/agentward/blob/main/SECURITY.md): Security model and vulnerability disclosure policy.
+- [CONTRIBUTING.md](https://github.com/Gumko/agentward/blob/main/CONTRIBUTING.md): Contributor and rule-authoring guide.
+- [LICENSE](https://github.com/Gumko/agentward/blob/main/LICENSE): MIT License.
