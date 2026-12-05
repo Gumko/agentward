@@ -1,0 +1,265 @@
+use agentward::credits::get_about_info;
+use agentward::mcp::run_mcp_server;
+use agentward::ports::scan_local_ai_ports;
+use agentward::report::{format_json, format_sarif, format_terminal};
+use agentward::scanner::{audit_local_agents, scan_path};
+use agentward::types::{ScanConfig, ScanReport, Severity};
+use agentward::ui::run_ui_server;
+use clap::{Parser, Subcommand, ValueEnum};
+use std::fs;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "agentward",
+    version,
+    about = "Fast Rust security scanner for AI agent skills, MCP configs, hidden Unicode, PII, and secret leaks"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum OutputFormat {
+    Terminal,
+    Json,
+    Sarif,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum SeverityArg {
+    Low,
+    Medium,
+    High,
+    Critical,
+}
+
+impl From<SeverityArg> for Severity {
+    fn from(value: SeverityArg) -> Self {
+        match value {
+            SeverityArg::Low => Severity::Low,
+            SeverityArg::Medium => Severity::Medium,
+            SeverityArg::High => Severity::High,
+            SeverityArg::Critical => Severity::Critical,
+        }
+    }
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+    /// Scan a file, repository, or AI skill directory for security threats
+    Scan {
+        /// Path to the file or directory to scan
+        #[arg(default_value = ".")]
+        path: PathBuf,
+
+        /// Output format (terminal, json, sarif)
+        #[arg(short, long, value_enum, default_value_t = OutputFormat::Terminal)]
+        format: OutputFormat,
+
+        /// Minimum severity to report
+        #[arg(long, value_enum, default_value_t = SeverityArg::Low)]
+        min_severity: SeverityArg,
+
+        /// Fail with exit code 1 if any finding is at or above this severity
+        #[arg(long, value_enum, default_value_t = SeverityArg::High)]
+        fail_on: SeverityArg,
+
+        /// Write report to a file instead of stdout
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+
+        /// Disable Shannon entropy check for generic secret assignments
+        #[arg(long, default_value_t = false)]
+        no_entropy: bool,
+    },
+
+    /// Audit local AI agent installations (~/.claude, ~/.cursor, ~/.gemini, ~/.codex)
+    AuditAgents {
+        /// Output format (terminal, json, sarif)
+        #[arg(short, long, value_enum, default_value_t = OutputFormat::Terminal)]
+        format: OutputFormat,
+
+        /// Minimum severity to report
+        #[arg(long, value_enum, default_value_t = SeverityArg::Medium)]
+        min_severity: SeverityArg,
+
+        /// Write report to a file instead of stdout
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+
+    /// Scan well-known local AI service ports (Ollama, ComfyUI, LM Studio, vLLM) for 0.0.0.0 exposure
+    ScanPorts {
+        /// Output JSON instead of text table
+        #[arg(long, default_value_t = false)]
+        json: bool,
+    },
+
+    /// Start a local MCP (Model Context Protocol) server over stdio
+    Mcp,
+
+    /// Launch the interactive desktop/web GUI (default when run without arguments)
+    Ui {
+        /// Localhost port to bind
+        #[arg(short, long, default_value_t = 8787)]
+        port: u16,
+
+        /// Do not open the window/browser automatically
+        #[arg(long, default_value_t = false)]
+        no_open: bool,
+    },
+
+    /// Show application info and credits for open-source security projects
+    About {
+        /// Language: en (default), ru, or zh
+        #[arg(long, default_value = "en")]
+        lang: String,
+    },
+}
+
+fn emit_report(
+    report: &ScanReport,
+    format: OutputFormat,
+    output_path: Option<&PathBuf>,
+) -> Result<(), String> {
+    let rendered = match format {
+        OutputFormat::Terminal => format_terminal(report),
+        OutputFormat::Json => format_json(report)?,
+        OutputFormat::Sarif => format_sarif(report)?,
+    };
+
+    if let Some(path) = output_path {
+        fs::write(path, rendered).map_err(|e| format!("Failed to write {}: {e}", path.display()))?;
+    } else {
+        print!("{rendered}");
+    }
+
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    let command = cli.command.unwrap_or(Commands::Ui {
+        port: 8787,
+        no_open: false,
+    });
+
+    match command {
+        Commands::Scan {
+            path,
+            format,
+            min_severity,
+            fail_on,
+            output,
+            no_entropy,
+        } => {
+            let config = ScanConfig {
+                min_severity: min_severity.into(),
+                check_entropy: !no_entropy,
+                ..ScanConfig::default()
+            };
+
+            match scan_path(&path, &config) {
+                Ok(report) => {
+                    if let Err(err) = emit_report(&report, format, output.as_ref()) {
+                        eprintln!("Error: {err}");
+                        return ExitCode::from(2);
+                    }
+                    let threshold: Severity = fail_on.into();
+                    if report.findings.iter().any(|f| f.severity >= threshold) {
+                        ExitCode::from(1)
+                    } else {
+                        ExitCode::SUCCESS
+                    }
+                }
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    ExitCode::from(2)
+                }
+            }
+        }
+        Commands::AuditAgents {
+            format,
+            min_severity,
+            output,
+        } => {
+            let config = ScanConfig {
+                min_severity: min_severity.into(),
+                ..ScanConfig::default()
+            };
+            let report = audit_local_agents(&config);
+            if let Err(err) = emit_report(&report, format, output.as_ref()) {
+                eprintln!("Error: {err}");
+                return ExitCode::from(2);
+            }
+            ExitCode::SUCCESS
+        }
+        Commands::ScanPorts { json } => {
+            let report = scan_local_ai_ports();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
+                );
+            } else {
+                println!(
+                    "AI Local Ports: checked={}, open={}, exposed(0.0.0.0)={}",
+                    report.total_checked, report.open_count, report.exposed_count
+                );
+                for p in &report.ports {
+                    println!(
+                        "  [{:<9}] {:<24} {:<18} {}",
+                        p.status, p.service, p.bind_address, p.note
+                    );
+                }
+            }
+            if report.exposed_count > 0 {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
+        Commands::Mcp => {
+            if let Err(err) = run_mcp_server() {
+                eprintln!("MCP server error: {err}");
+                return ExitCode::from(2);
+            }
+            ExitCode::SUCCESS
+        }
+        Commands::Ui { port, no_open } => {
+            if let Err(err) = run_ui_server(port, !no_open) {
+                eprintln!("GUI server error: {err}");
+                return ExitCode::from(2);
+            }
+            ExitCode::SUCCESS
+        }
+        Commands::About { lang } => {
+            let info = get_about_info();
+            let l = lang.to_lowercase();
+            println!("{} v{}", info.app_name, info.version);
+            println!("{}\n", info.description.for_lang(&l));
+            println!("{}\n", info.research_summary.for_lang(&l));
+            let header = match l.as_str() {
+                "ru" => "Авторы и open-source проекты, решения которых использованы:",
+                "zh" => "所借鉴的开源项目与作者致谢：",
+                _ => "Open-source projects & authors credited:",
+            };
+            println!("{header}");
+            for c in &info.credits {
+                println!(
+                    "  [Cycle {}] {} — {} ({}) [{}]\n    -> {}",
+                    c.cycle,
+                    c.repo,
+                    c.author,
+                    c.license,
+                    c.url,
+                    c.contribution.for_lang(&l)
+                );
+            }
+            ExitCode::SUCCESS
+        }
+    }
+}

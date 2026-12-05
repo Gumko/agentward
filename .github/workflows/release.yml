@@ -1,0 +1,125 @@
+name: Release & VirusTotal Scan
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bin: target/release/agentward.exe
+            artifact: agentward-windows-x86_64.exe
+          - os: ubuntu-latest
+            bin: target/release/agentward
+            artifact: agentward-linux-x86_64
+          - os: macos-latest
+            bin: target/release/agentward
+            artifact: agentward-macos-aarch64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test --all-targets
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Stage artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "${{ matrix.bin }}" "dist/${{ matrix.artifact }}"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+
+  release:
+    name: Checksums, VirusTotal & GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all built binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-artifacts
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Submit binaries to VirusTotal & build release notes
+        env:
+          VT_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          NOTES_FILE="$GITHUB_WORKSPACE/release_notes.md"
+          {
+            echo "## AgentWard Release"
+            echo ""
+            echo "### Downloads & Verification"
+            echo ""
+            echo "| Artifact | SHA-256 | VirusTotal |"
+            echo "|---|---|---|"
+          } > "$NOTES_FILE"
+
+          for f in release-artifacts/*; do
+            fname=$(basename "$f")
+            if [ "$fname" = "SHA256SUMS.txt" ]; then
+              continue
+            fi
+            sha=$(sha256sum "$f" | awk '{print $1}')
+            vt_url="https://www.virustotal.com/gui/file/${sha}"
+
+            if [ -n "$VT_API_KEY" ]; then
+              echo "Uploading $fname to VirusTotal..."
+              http_code=$(curl -sS -o /tmp/vt_resp.json -w "%{http_code}" \
+                -X POST "https://www.virustotal.com/api/v3/files" \
+                -H "x-apikey: $VT_API_KEY" \
+                -F "file=@${f}")
+              echo "VirusTotal upload HTTP $http_code for $fname"
+              vt_cell="[View VirusTotal Report](${vt_url})"
+            else
+              echo "VIRUSTOTAL_API_KEY secret not set; skipping upload for $fname"
+              vt_cell="[Check Hash on VirusTotal](${vt_url})"
+            fi
+
+            echo "| \`${fname}\` | \`${sha}\` | ${vt_cell} |" >> "$NOTES_FILE"
+          done
+
+          cat "$NOTES_FILE"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_notes.md
+          files: release-artifacts/*
+          draft: false
+          prerelease: false
