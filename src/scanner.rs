@@ -151,13 +151,22 @@ pub fn discover_agent_locations() -> Vec<AgentLocation> {
     let mut locations = Vec::new();
 
     if let Some(home) = dirs::home_dir() {
-        // 1. Claude (Code + Desktop MCP combined into one tile)
+        // 1. Claude (Code + Desktop MCP combined into one tile; skip ~/.claude/projects chat logs)
         let claude_code = home.join(".claude");
-        let mut claude_scan = vec![claude_code.clone()];
+        let mut claude_scan = vec![
+            claude_code.join("settings.json"),
+            claude_code.join("settings.local.json"),
+            claude_code.join("CLAUDE.md"),
+            claude_code.join("skills"),
+            claude_code.join("commands"),
+            claude_code.join("hooks"),
+            claude_code.join("agents"),
+            claude_code.join("plugins"),
+        ];
         if let Some(config_dir) = dirs::config_dir() {
             claude_scan.push(config_dir.join("Claude").join("claude_desktop_config.json"));
         }
-        let claude_exists = claude_scan.iter().any(|p| p.exists());
+        let claude_exists = claude_code.exists() || claude_scan.iter().any(|p| p.exists());
         locations.push(AgentLocation {
             agent: "Claude (Code & Desktop MCP)".to_string(),
             path: claude_code,
