@@ -1733,6 +1733,20 @@
         renderCredits();
       });
     });
+
+    // Keep-alive heartbeat & clean backend exit when the standalone GUI window closes
+    setInterval(() => {
+      fetch('/api/heartbeat', { method: 'POST', keepalive: true }).catch(() => {});
+    }, 15000);
+    function notifyWindowClosing() {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/closing');
+      } else {
+        fetch('/api/closing', { method: 'POST', keepalive: true }).catch(() => {});
+      }
+    }
+    window.addEventListener('pagehide', notifyWindowClosing);
+    window.addEventListener('beforeunload', notifyWindowClosing);
   </script>
 </body>
 </html>

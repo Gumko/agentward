@@ -1,3 +1,5 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 use agentward::credits::get_about_info;
 use agentward::lock::{create_lockfile, verify_lockfile};
 use agentward::mcp::run_mcp_server;
@@ -163,7 +165,38 @@ fn emit_report(
     Ok(())
 }
 
+#[cfg(target_os = "windows")]
+fn attach_parent_console_for_cli() {
+    // Because we build with `windows_subsystem = "windows"`, double-clicking
+    // agentward.exe from Explorer never opens or flashes a cmd/Terminal window.
+    // When invoked with CLI arguments from an interactive terminal (where stdout
+    // is not already redirected to a pipe/file, e.g. MCP or CI), attach to the
+    // parent console so CLI output and --help print normally.
+    if std::env::args_os().len() <= 1 {
+        return;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    const STD_OUTPUT_HANDLE: u32 = (-11i32) as u32;
+    const INVALID_HANDLE_VALUE: isize = -1;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetStdHandle(nStdHandle: u32) -> isize;
+        fn AttachConsole(dwProcessId: u32) -> i32;
+    }
+
+    let stdout_handle = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
+    if stdout_handle == 0 || stdout_handle == INVALID_HANDLE_VALUE {
+        unsafe {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+}
+
 fn main() -> ExitCode {
+    #[cfg(target_os = "windows")]
+    attach_parent_console_for_cli();
+
     let cli = Cli::parse();
     let command = cli.command.unwrap_or(Commands::Ui {
         port: 8787,
