@@ -1,4 +1,5 @@
 pub mod credits;
+pub mod lock;
 pub mod mcp;
 pub mod ports;
 pub mod report;

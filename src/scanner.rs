@@ -1,4 +1,4 @@
-use crate::rules::{code, infra, pii, prompt, secrets, unicode};
+use crate::rules::{code, ide, infra, pii, prompt, secrets, unicode};
 use crate::types::{AgentLocation, Finding, ScanConfig, ScanReport};
 use rayon::prelude::*;
 use std::fs;
@@ -26,6 +26,7 @@ fn scan_content(display_path: &str, path: &Path, content: &str, config: &ScanCon
     findings.extend(prompt::scan_prompts_and_mcp(display_path, path, content));
     findings.extend(code::scan_code(display_path, path, content));
     findings.extend(infra::scan_infra_and_models(display_path, content));
+    findings.extend(ide::scan_ide_and_git(display_path, path, content));
 
     findings.retain(|f| f.severity >= config.min_severity);
     findings
@@ -103,9 +104,27 @@ fn collect_files(dir: &Path, include_hidden: bool, out: &mut Vec<PathBuf>) {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
 
+        if name_str.as_ref() == ".git" {
+            // Do not skip `.git/config` or `.git/hooks/*` — GitSpawn RCE lives there!
+            let git_cfg = path.join("config");
+            if git_cfg.is_file() {
+                out.push(git_cfg);
+            }
+            let hooks_dir = path.join("hooks");
+            if let Ok(hook_entries) = fs::read_dir(hooks_dir) {
+                for hook in hook_entries.flatten() {
+                    let hp = hook.path();
+                    let hname = hook.file_name().to_string_lossy().to_lowercase();
+                    if hp.is_file() && !hname.ends_with(".sample") {
+                        out.push(hp);
+                    }
+                }
+            }
+            continue;
+        }
         if matches!(
             name_str.as_ref(),
-            ".git" | "node_modules" | "target" | ".venv" | "venv" | "__pycache__" | "dist" | "build"
+            "node_modules" | "target" | ".venv" | "venv" | "__pycache__" | "dist" | "build"
         ) {
             continue;
         }

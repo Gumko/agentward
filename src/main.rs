@@ -1,4 +1,5 @@
 use agentward::credits::get_about_info;
+use agentward::lock::{create_lockfile, verify_lockfile};
 use agentward::mcp::run_mcp_server;
 use agentward::ports::scan_local_ai_ports;
 use agentward::report::{format_json, format_sarif, format_terminal};
@@ -96,6 +97,28 @@ enum Commands {
         /// Output JSON instead of text table
         #[arg(long, default_value_t = false)]
         json: bool,
+    },
+
+    /// Pin SHA-256 hashes of a skill/MCP directory into a lockfile (anti-Rug-Pull)
+    Lock {
+        /// Path to the skill or repository directory to pin
+        #[arg(default_value = ".")]
+        path: PathBuf,
+
+        /// Output lockfile path
+        #[arg(short, long, default_value = "agentward-lock.json")]
+        lockfile: PathBuf,
+    },
+
+    /// Verify a skill/MCP directory against a previously generated SHA-256 lockfile
+    Verify {
+        /// Path to the skill or repository directory to verify
+        #[arg(default_value = ".")]
+        path: PathBuf,
+
+        /// Lockfile path to verify against
+        #[arg(short, long, default_value = "agentward-lock.json")]
+        lockfile: PathBuf,
     },
 
     /// Start a local MCP (Model Context Protocol) server over stdio
@@ -222,6 +245,45 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
         }
+        Commands::Lock { path, lockfile } => match create_lockfile(&path, &lockfile) {
+            Ok(lock) => {
+                println!(
+                    "Pinned {} file(s) from {} -> {}",
+                    lock.files.len(),
+                    path.display(),
+                    lockfile.display()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("Lock error: {err}");
+                ExitCode::from(2)
+            }
+        },
+        Commands::Verify { path, lockfile } => match verify_lockfile(&path, &lockfile) {
+            Ok(rep) => {
+                if rep.ok {
+                    println!("OK: all {} pinned file(s) match {}", rep.checked, lockfile.display());
+                    ExitCode::SUCCESS
+                } else {
+                    eprintln!("RUG-PULL / TAMPER ALERT against {}:", lockfile.display());
+                    for m in &rep.modified {
+                        eprintln!("  [MODIFIED] {m}");
+                    }
+                    for a in &rep.added {
+                        eprintln!("  [ADDED]    {a}");
+                    }
+                    for r in &rep.removed {
+                        eprintln!("  [REMOVED]  {r}");
+                    }
+                    ExitCode::from(1)
+                }
+            }
+            Err(err) => {
+                eprintln!("Verify error: {err}");
+                ExitCode::from(2)
+            }
+        },
         Commands::Mcp => {
             if let Err(err) = run_mcp_server() {
                 eprintln!("MCP server error: {err}");

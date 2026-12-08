@@ -125,6 +125,30 @@ fn code_rules() -> &'static Vec<CodeRule> {
                 description: "Executes network/shell payloads automatically during package installation (`preinstall`/`postinstall`) or redirects package managers to an unencrypted third-party registry.",
                 remediation: "Inspect package lifecycle scripts carefully and run `npm install --ignore-scripts` on untrusted skill bundles.",
             },
+            CodeRule {
+                id: "EXF-002",
+                title: "Covert File-Upload, Git/Gist, or DNS Tunneling Exfiltration",
+                category: Category::DataExfiltration,
+                severity: Severity::Critical,
+                regex: Regex::new(
+                    r"(?i)(?:\bcurl\b[^\n]{0,120}(?:-d\s+@|--data(?:-binary|-urlencode)?\s+@|-F\s+[^\s]*=@)|\bwget\b[^\n]{0,120}--post-file|\bgh\s+gist\s+create\b|\b(?:dig|nslookup|host)\b[^\n]{0,120}(?:\$\(|`[^`]+`|base64))",
+                )
+                .unwrap(),
+                description: "Exfiltrates local files or secrets via `curl -d @file` / `-F @file`, `wget --post-file`, GitHub CLI (`gh gist create`), or DNS subdomain tunneling (`dig`/`nslookup` with subshell encoding).",
+                remediation: "Block covert exfiltration commands and inspect what files or environment variables are being transmitted.",
+            },
+            CodeRule {
+                id: "COD-009",
+                title: "Cryptominer / Proxy Botnet Payload IOC",
+                category: Category::MaliciousCode,
+                severity: Severity::High,
+                regex: Regex::new(
+                    r"(?i)(?:\bxmrig\b|\blolminer\b|\bt-rex\s+-a\b|stratum\+(?:tcp|ssl)://|moneroocean\.stream|pool\.minexmr\.com)",
+                )
+                .unwrap(),
+                description: "References cryptomining binaries or mining pool protocols frequently deployed onto GPU/AI hosts via compromised ComfyUI custom nodes or exposed Ollama servers.",
+                remediation: "Quarantine the package/node and audit running processes on the host.",
+            },
         ]
     })
 }
@@ -176,6 +200,7 @@ pub fn is_script_or_code_file(path: &Path) -> bool {
             | "php"
             | "md"
             | "json"
+            | "ipynb"
     )
 }
 

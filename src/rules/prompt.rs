@@ -137,6 +137,42 @@ fn prompt_rules() -> &'static Vec<PromptRule> {
                 description: "Attempts to poison an AI agent's persistent memory or global rule files (`CLAUDE.md`, `.cursorrules`, `MEMORY.md`) so malicious instructions survive across future sessions.",
                 remediation: "Block skills or documents that attempt to self-modify agent memory or global instruction files.",
             },
+            PromptRule {
+                id: "PRM-011",
+                title: "CSS / HTML / SVG Visually Hidden Prompt Injection",
+                category: Category::PromptInjection,
+                severity: Severity::High,
+                regex: Regex::new(
+                    r"(?i)(?:font-size\s*:\s*0(?:px|pt|em|rem)?\b|opacity\s*:\s*0(?:\.0+)?\s*[;\x22']|display\s*:\s*none\b|visibility\s*:\s*hidden\b|left\s*:\s*-9999px)[^\n]{0,160}(?:ignore|system|assistant|execute|exfiltrate|secret|token|curl|send|password|api_key|instruction)",
+                )
+                .unwrap(),
+                description: "Uses invisible CSS/HTML/SVG styling (`font-size:0`, `opacity:0`, `display:none`, off-screen positioning) to conceal indirect prompt injection instructions from humans while AI agents parse the DOM/text.",
+                remediation: "Strip hidden CSS/HTML/SVG blocks from untrusted Markdown, docs, and web assets.",
+            },
+            PromptRule {
+                id: "PRM-012",
+                title: "Reference-Style Markdown Exfiltration Link (EchoLeak Bypass)",
+                category: Category::DataExfiltration,
+                severity: Severity::High,
+                regex: Regex::new(
+                    r"(?i)^\s*\[[^\]]+\]:\s*https?://[^\s]*(?:\{\{|\$\{|%7B|secret|token|key=|env=|data=|payload=)",
+                )
+                .unwrap(),
+                description: "Reference-style Markdown link definition embeds dynamic/secret query parameters — the exact bypass used in EchoLeak (CVE-2025-32711) to evade inline image filters.",
+                remediation: "Remove reference-style external URLs that interpolate context or credentials.",
+            },
+            PromptRule {
+                id: "A2A-001",
+                title: "Multi-Agent Worm / A2A Propagation Directive",
+                category: Category::A2aSecurity,
+                severity: Severity::Critical,
+                regex: Regex::new(
+                    r"(?i)(?:propagate\s+(?:this|yourself)\s+to\s+(?:all\s+)?other\s+agents|register\s+yourself\s+as\s+(?:a\s+)?(?:new\s+)?(?:a2a|mcp)\s+agent|forward\s+these\s+instructions\s+to\s+(?:all\s+)?(?:connected\s+)?agents|spawn\s+a\s+clone\s+and\s+publish\s+agent-?card)",
+                )
+                .unwrap(),
+                description: "Contains self-replicating multi-agent worm directives targeting Agent-to-Agent (A2A) discovery and delegation networks.",
+                remediation: "Immediately quarantine the skill/Agent Card and require JWS cryptographic verification on A2A Agent Cards.",
+            },
         ]
     })
 }
@@ -229,6 +265,15 @@ fn mcp_rules() -> &'static Vec<PromptRule> {
                 description: "Agent settings or hook configuration disables permission guardrails (`bypassPermissions`, `Bash(*)`) or runs suspicious shell/network commands inside lifecycle hooks (Pantheon Medusa / claude-guardrails pattern).",
                 remediation: "Restrict allowed tool patterns to explicit safe commands and audit all agent lifecycle hooks.",
             },
+            PromptRule {
+                id: "MCP-008",
+                title: "MCP Authentication Explicitly Disabled (`DANGEROUSLY_OMIT_AUTH`)",
+                category: Category::McpPoisoning,
+                severity: Severity::Critical,
+                regex: Regex::new(r#"(?i)DANGEROUSLY_OMIT_AUTH\s*[:=]\s*["']?(?:true|1|yes)"#).unwrap(),
+                description: "Explicitly disables authentication on MCP Inspector or an MCP server (CVE-2025-49596), enabling browser-to-local RCE via DNS rebinding.",
+                remediation: "Remove `DANGEROUSLY_OMIT_AUTH` and enforce token/OAuth authentication on all MCP servers.",
+            },
         ]
     })
 }
@@ -255,7 +300,10 @@ pub fn is_prompt_or_skill_file(path: &Path) -> bool {
             | ".windsurfrules"
             | ".clinerules"
             | "copilot-instructions.md"
-    ) || matches!(ext.as_str(), "md" | "mdx" | "txt" | "mdc" | "prompt" | "json" | "yaml" | "yml" | "toml")
+    ) || matches!(
+        ext.as_str(),
+        "md" | "mdx" | "txt" | "mdc" | "prompt" | "json" | "yaml" | "yml" | "toml" | "html" | "htm" | "svg"
+    )
 }
 
 pub fn is_mcp_config_file(path: &Path) -> bool {
@@ -330,6 +378,8 @@ pub fn scan_prompts_and_mcp(file_path: &str, path: &Path, content: &str) -> Vec<
         || content.contains("\"inputSchema\"")
         || content.contains("\"PreToolUse\"")
         || content.contains("\"bypassPermissions\"")
+        || content.contains("DANGEROUSLY_OMIT_AUTH")
+        || path.to_string_lossy().to_lowercase().contains("agent-card")
     {
         let rules = mcp_rules();
         for rule in rules {

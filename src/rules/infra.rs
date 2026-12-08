@@ -62,6 +62,18 @@ fn infra_rules() -> &'static Vec<InfraRule> {
                 description: "Container configuration mounts the Docker socket or runs in privileged/host mode, allowing a compromised AI agent to break out of the sandbox and take over the host.",
                 remediation: "Never mount `docker.sock` or enable `privileged: true` for AI agent sandboxes.",
             },
+            InfraRule {
+                id: "INF-003",
+                title: "Cloud Metadata SSRF / K8s Service Account Token Access",
+                category: Category::AiInfra,
+                severity: Severity::Critical,
+                regex: Regex::new(
+                    r"(?i)(?:169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|/var/run/secrets/kubernetes\.io/serviceaccount|https?://[^\s/]*\.(?:nip\.io|sslip\.io|localtest\.me)\b)",
+                )
+                .unwrap(),
+                description: "Targets cloud instance metadata endpoints (AWS/Azure/GCP IMDS), wildcard DNS SSRF-bypass domains (`nip.io`/`sslip.io`), or Kubernetes pod service account tokens.",
+                remediation: "Enforce IMDSv2, block link-local/private IPs at the socket layer, and never allow AI agents to query cloud metadata or Kubernetes token paths.",
+            },
         ]
     })
 }
@@ -74,6 +86,26 @@ fn torch_load_call_re() -> &'static Regex {
 /// Checks if a file path has an unsafe legacy binary model extension (`.pkl`, `.pt`, `.pth`, `.ckpt`).
 /// Works without reading large binary files into memory.
 pub fn scan_model_filename(path: &Path) -> Option<Finding> {
+    let fname = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if fname == "terraform.tfstate" || fname.ends_with(".tfstate") {
+        let display = path.to_string_lossy().to_string();
+        return Some(Finding {
+            rule_id: "INF-003".to_string(),
+            title: "Plaintext Terraform State File (`terraform.tfstate`)".to_string(),
+            category: Category::AiInfra,
+            severity: Severity::Critical,
+            file: display.clone(),
+            line: 1,
+            column: 1,
+            snippet: display,
+            description: "Terraform state files store infrastructure secrets, database passwords, and cloud keys in plaintext and are a top target for AI coding agent leaks.".to_string(),
+            remediation: "Remove `terraform.tfstate` from the repository and use an encrypted remote backend.".to_string(),
+        });
+    }
     let ext = path
         .extension()
         .and_then(|e| e.to_str())

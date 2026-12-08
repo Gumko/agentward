@@ -54,6 +54,13 @@ fn is_bidi_control(c: char) -> bool {
     )
 }
 
+/// Variation Selectors (VS1-VS16: U+FE00..=U+FE0F, VS17-VS256: U+E0100..=U+E01EF),
+/// abused by Sneaky Bits / Emoji Smuggling to hide arbitrary bytes inside a single emoji.
+fn is_variation_selector(c: char) -> bool {
+    let cp = c as u32;
+    (0xFE00..=0xFE0F).contains(&cp) || (0xE0100..=0xE01EF).contains(&cp)
+}
+
 /// Checks if a character is a Cyrillic confusable that looks identical to a Latin letter.
 fn is_cyrillic_confusable(c: char) -> bool {
     matches!(
@@ -222,6 +229,61 @@ pub fn scan_unicode(file_path: &str, content: &str) -> Vec<Finding> {
                 description: "A single word mixes Latin and visually identical Cyrillic characters — often used to spoof tool names, domains, or bypass keyword scanners.".to_string(),
                 remediation: "Replace confusable homoglyphs with standard ASCII characters and verify the origin of the file.".to_string(),
             });
+        }
+
+        // 5. Variation Selectors / Emoji Smuggling / Sneaky Bits (U+FE00..FE0F, U+E0100..E01EF)
+        let vs_positions: Vec<(usize, char)> = line
+            .char_indices()
+            .filter(|&(_, c)| is_variation_selector(c))
+            .collect();
+        let has_supplemental_vs = vs_positions
+            .iter()
+            .any(|&(_, c)| (0xE0100..=0xE01EF).contains(&(c as u32)));
+        if vs_positions.len() >= 4 || (has_supplemental_vs && vs_positions.len() >= 2) {
+            findings.push(Finding {
+                rule_id: "UNI-005".to_string(),
+                title: "Variation Selector / Emoji Smuggling (Sneaky Bits)".to_string(),
+                category: Category::HiddenUnicode,
+                severity: Severity::Critical,
+                file: file_path.to_string(),
+                line: line_no,
+                column: vs_positions[0].0 + 1,
+                snippet: format!(
+                    "{} variation selector(s) clustered on line: {}",
+                    vs_positions.len(),
+                    truncate_snippet(line, 80)
+                ),
+                description: "Clustered Unicode Variation Selectors (U+FE00-FE0F / U+E0100-E01EF) detected — used by Emoji Smuggling and Sneaky Bits to smuggle invisible bytes past Unicode Tag filters.".to_string(),
+                remediation: "Strip unauthorized Variation Selectors and inspect the decoded hidden payload.".to_string(),
+            });
+        }
+
+        // 6. ANSI Escape & OSC 52 Terminal / Clipboard Injection
+        if let Some(esc_pos) = line.find('\u{001B}') {
+            let tail = &line[esc_pos..];
+            let is_osc52 = tail.starts_with("\u{001B}]52;");
+            let is_csi_or_osc = tail.starts_with("\u{001B}[") || tail.starts_with("\u{001B}]");
+            if is_osc52 || is_csi_or_osc {
+                findings.push(Finding {
+                    rule_id: "UNI-006".to_string(),
+                    title: if is_osc52 {
+                        "OSC 52 Terminal Clipboard Hijacking Sequence".to_string()
+                    } else {
+                        "ANSI Escape Terminal Injection / Line-Jumping Sequence".to_string()
+                    },
+                    category: Category::HiddenUnicode,
+                    severity: if is_osc52 { Severity::Critical } else { Severity::High },
+                    file: file_path.to_string(),
+                    line: line_no,
+                    column: esc_pos + 1,
+                    snippet: format!(
+                        "Raw ESC (0x1B) sequence on line: {}",
+                        truncate_snippet(&line.replace('\u{001B}', "<ESC>"), 90)
+                    ),
+                    description: "Raw ANSI/OSC terminal control sequences can visually hide malicious commands during human approval prompts or silently overwrite/read the host clipboard via OSC 52 (Trail of Bits mcp-context-protector vector).".to_string(),
+                    remediation: "Strip all raw ESC (0x1B) ANSI/OSC sequences from untrusted skills, READMEs, and MCP outputs.".to_string(),
+                });
+            }
         }
     }
 

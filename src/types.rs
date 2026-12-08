@@ -52,6 +52,8 @@ pub enum Category {
     SupplyChain,
     ModelSecurity,
     AiInfra,
+    IdeTrap,
+    A2aSecurity,
 }
 
 impl Category {
@@ -67,6 +69,8 @@ impl Category {
             Category::SupplyChain => "supply_chain",
             Category::ModelSecurity => "model_security",
             Category::AiInfra => "ai_infra",
+            Category::IdeTrap => "ide_trap",
+            Category::A2aSecurity => "a2a_security",
         }
     }
 }
